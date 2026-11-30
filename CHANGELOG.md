@@ -11,6 +11,7 @@
 - Adjusted end-of-life entries in database: FreeBSD, OpenBSD
 - Added AlmaLinux 8/9/10 EOL entries matching new PRETTY_NAME format
 - Fix for empty machine ID detection
+- NETW-3200 - Skip protocols missing from the kernel, accept blacklist and /usr/bin/false, read all modprobe.d directories
 
 ---------------------------------------------------------------------------------
 

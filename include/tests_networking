@@ -743,29 +743,40 @@
                 TESTED=1
                 LogText "Test: checking the status of some network protocols that typically are not used"
                 UNCOMMON_PROTOCOLS="dccp sctp rds tipc"
+                # Same search order as modprobe.d(5)
+                MODPROBE_DIRS="${ROOTDIR}etc/modprobe.d ${ROOTDIR}run/modprobe.d ${ROOTDIR}usr/local/lib/modprobe.d ${ROOTDIR}usr/lib/modprobe.d ${ROOTDIR}lib/modprobe.d"
                 for P in ${UNCOMMON_PROTOCOLS}; do
                     LogText "Test: now checking module '${P}'"
                     if ! SkipAtomicTest "${TEST_NO}:${P}"; then
                         UNCOMMON_PROTOCOL_DISABLED=0
+                        # Skip protocols the running kernel does not provide (e.g. dccp was removed in Linux 6.16)
+                        if [ -n "${MODPROBEBINARY}" ] && ! ${MODPROBEBINARY} -n ${P} > /dev/null 2>&1; then
+                            LogText "Result: module ${P} is not available in this kernel"
+                            continue
+                        fi
+                        # Accept the same ways of disabling a module as FILE-6430: blacklist, or install to true/false
+                        DISABLE_REGEX="^[[:space:]]*(blacklist[[:space:]]+${P}|install[[:space:]]+${P}[[:space:]]+(/usr)?/bin/(true|false))[[:space:]]*$"
                         # First check modprobe.conf
                         if [ -f ${ROOTDIR}etc/modprobe.conf ]; then
-                            DATA=$(${GREPBINARY} -E "^install[[:space:]]+${P}[[:space:]]+/bin/(true|false)$" ${ROOTDIR}etc/modprobe.conf)
+                            DATA=$(${GREPBINARY} -E "${DISABLE_REGEX}" ${ROOTDIR}etc/modprobe.conf)
                             if [ -n "${DATA}" ]; then
                                 LogText "Result: found ${P} module disabled via modprobe.conf"
                                 UNCOMMON_PROTOCOL_DISABLED=1
                             fi
                         fi
-                        # Then additional modprobe configuration files
-                        if [ -d ${ROOTDIR}etc/modprobe.d ]; then
-                            # Return file names (-l) and suppress errors (-s)
-                            DATA=$(${GREPBINARY} -l -s -E "^install[[:space:]]+${P}[[:space:]]+/bin/(true|false)$" ${ROOTDIR}etc/modprobe.d/*)
-                            if [ -n "${DATA}" ]; then
-                                UNCOMMON_PROTOCOL_DISABLED=1
-                                for F in ${DATA}; do
-                                    LogText "Result: found ${P} module disabled via ${F}"
-                                done
+                        # Then additional modprobe configuration directories
+                        for D in ${MODPROBE_DIRS}; do
+                            if [ -d ${D} ]; then
+                                # Return file names (-l) and suppress errors (-s)
+                                DATA=$(${GREPBINARY} -l -s -E "${DISABLE_REGEX}" ${D}/*)
+                                if [ -n "${DATA}" ]; then
+                                    UNCOMMON_PROTOCOL_DISABLED=1
+                                    for F in ${DATA}; do
+                                        LogText "Result: found ${P} module disabled via ${F}"
+                                    done
+                                fi
                             fi
-                        fi
+                        done
 
                         if [ ${UNCOMMON_PROTOCOL_DISABLED} -eq 0 ]; then
                             ReportSuggestion "${TEST_NO}" "Determine if protocol '${P}' is really needed on this system"
@@ -788,7 +799,7 @@
                 Display --indent 2 --text "- Uncommon network protocols" --result "${STATUS_NOT_FOUND}" --color GREEN
             fi
         fi
-        unset DATA F FOUND TESTED UNCOMMON_PROTOCOLS
+        unset D DATA DISABLE_REGEX F FOUND MODPROBE_DIRS TESTED UNCOMMON_PROTOCOLS
     fi
 #
 #################################################################################

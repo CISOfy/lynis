@@ -11,6 +11,7 @@
 - Adjusted end-of-life entries in database: FreeBSD, OpenBSD
 - Added AlmaLinux 8/9/10 EOL entries matching new PRETTY_NAME format
 - Fix for empty machine ID detection
+- AUTH-9328 - Show result for a strong umask found in /etc/profile.d
 
 ---------------------------------------------------------------------------------
 

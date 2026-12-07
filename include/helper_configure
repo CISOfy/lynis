@@ -71,10 +71,20 @@
             ExitFatal
         fi
 
-        CONFIGURE_SETTINGS=$(echo $2 | sed 's/:/ /g')
+        # Everything after 'settings' is the list of settings, separated by colons. Take it from
+        # HELPER_PARAMS, as the positional parameters split a value with spaces ("Bob Test") into
+        # separate words, and split it on colons only.
+        CONFIGURE_SETTINGS="${HELPER_PARAMS#settings}"
+        CONFIGURE_SETTINGS="${CONFIGURE_SETTINGS# }"
+        OLD_IFS="${IFS}"
+        IFS=":"
         for I in ${CONFIGURE_SETTINGS}; do
-            SETTING=$(echo ${I} | awk -F= '{print $1}')
-            VALUE=$(echo ${I} | awk -F= '{print $2}')
+            IFS="${OLD_IFS}"
+            SETTING="${I%%=*}"
+            case "${I}" in
+                *=*) VALUE="${I#*=}" ;;
+                *) VALUE="" ;;
+            esac
             if [ "${VALUE}" = "" ]; then
                 ${ECHOCMD} "Profile:          ${CUSTOM_PROFILE}"
                 Debug "Did not find a value configured on the command line for setting ${SETTING}"
@@ -95,6 +105,7 @@
             # Now check if value is in line with expected type (boolean, integer, string)
             # =To be implemented=
         done
+        IFS="${OLD_IFS}"
         ${ECHOCMD} ""
         ${ECHOCMD} ""
         ExitClean

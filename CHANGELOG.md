@@ -7,6 +7,7 @@
 
 ### Changed
 - AUTH-9230 - skip SHA_CRYPT rounds check when ENCRYPT_METHOD is YESCRYPT
+- FINT-4402 - Accept the AIDE compound group H (AIDE 0.17+) when it holds SHA256 or SHA512
 - PKGS-7370 - Strip quotes from CRON_CHECK in debsums test
 - Adjusted end-of-life entries in database: FreeBSD, OpenBSD
 - Added AlmaLinux 8/9/10 EOL entries matching new PRETTY_NAME format

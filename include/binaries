@@ -225,7 +225,14 @@
                             modprobe)               MODPROBEBINARY="${BINARY}";        LogText "  Found known binary: modprobe (kernel modules) - ${BINARY}" ;;
                             mount)                  MOUNTBINARY="${BINARY}";           LogText "  Found known binary: mount (disk utility) - ${BINARY}" ;;
                             mtree)                  MTREEBINARY="${BINARY}";           LogText "  Found known binary: mtree (mapping directory tree) - ${BINARY}" ;;
-                            mysql)                  MYSQLCLIENTBINARY="${BINARY}";     MYSQLCLIENTVERSION=$(${BINARY} -V | awk '{ if ($4=="Distrib") { print $5 }}' | sed 's/,//g') ;  LogText "Found ${BINARY} (version: ${MYSQLCLIENTVERSION})" ;;
+                            mysql)
+                                MYSQLCLIENTBINARY="${BINARY}"
+                                # MariaDB warns about a deprecated program name when its client is called
+                                # as mysql, so use the mariadb name when mysql is only a symlink to it
+                                if [ -L "${BINARY}" ] && [ "${BINARY}" -ef "${SCANDIR}/mariadb" ]; then MYSQLCLIENTBINARY="${SCANDIR}/mariadb"; fi
+                                MYSQLCLIENTVERSION=$(${MYSQLCLIENTBINARY} -V | awk '{ if ($4=="Distrib") { print $5 }}' | sed 's/,//g')
+                                LogText "Found ${MYSQLCLIENTBINARY} (version: ${MYSQLCLIENTVERSION})"
+                            ;;
                             named-checkconf)        NAMEDCHECKCONFBINARY="${BINARY}";  LogText "  Found known binary: named-checkconf (BIND configuration analyzer) - ${BINARY}" ;;
                             netstat)                NETSTATBINARY="${BINARY}";         LogText "  Found known binary: netstat (network statistics) - ${BINARY}" ;;
                             nft)                    NFTBINARY="${BINARY}";             LogText "  Found known binary: nft (nftables client) - ${BINARY}" ;;

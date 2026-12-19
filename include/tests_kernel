@@ -665,7 +665,7 @@
                     else
                         ReportException "${TEST_NO}:1" "Can't determine kernel version on disk, need debug data"
                     fi
-                elif [ -f ${ROOTDIR}boot/vmlinuz-linux ] || [ -f ${ROOTDIR}boot/vmlinuz-linux-lts ] || [ -f "$(${LSBINARY} -t ${ROOTDIR}boot/vm[l0-9]* 2> /dev/null | ${HEADBINARY} -1)" ]; then
+                elif [ -f ${ROOTDIR}boot/vmlinuz-linux ] || [ -f ${ROOTDIR}boot/vmlinuz-linux-lts ] || [ -f "$(${LSBINARY} -t ${ROOTDIR}boot/vm[l0-9]* 2> /dev/null | ${HEADBINARY} -1)" ] || [ -n "$(${FINDBINARY} "${ROOTDIR}boot" -maxdepth 4 -type f -name "vmlinuz*" 2> /dev/null | ${GREPBINARY} -v '\-rescue-' | ${HEADBINARY} -n 1)" ]; then
                     if [ -f ${ROOTDIR}boot/vmlinuz ]; then
                           LogText "Result: found ${ROOTDIR}boot/vmlinuz"
                           FOUND_VMLINUZ=${ROOTDIR}boot/vmlinuz
@@ -682,6 +682,9 @@
                         # Match on items like /boot/vm5.3.7 or /boot/vmlinuz-5.3.7-1-default. Sort based on versions (-v) and then find the last item
                         # Note: ignore a rescue kernel (e.g. CentOS)
                         FOUND_VMLINUZ=$(${LSBINARY} -v ${ROOTDIR}boot/vm[l0-9]* 2> /dev/null | ${GREPBINARY} -v '\-rescue-' | ${TAILBINARY} -1)
+                        if [ -z "${FOUND_VMLINUZ}" ]; then
+                            FOUND_VMLINUZ=$(${FINDBINARY} "${ROOTDIR}boot" -maxdepth 4 -type f -name "vmlinuz*" 2> /dev/null | ${GREPBINARY} -v '\-rescue-' | ${TAILBINARY} -1)
+                        fi
                         LogText "Result: found ${FOUND_VMLINUZ}"
                     fi
 

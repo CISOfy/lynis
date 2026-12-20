@@ -1404,7 +1404,11 @@
                 DATA=$(echo "${DATA}" | ${AWKBINARY} '{printf "%03d",$1}')
 
                 if [ -n "${DATA}" ]; then
-                    if [ "${DATA}" -le "${CHECK_PERMISSION}" ]; then
+                    # DATA and CHECK_PERMISSION are octal modes. The file is
+                    # correct when it has no permission bit outside the
+                    # expected mode; a numeric comparison would let e.g.
+                    # 606 (world-writable) pass against an expected 644.
+                    if [ $(( 0${DATA} & ~0${CHECK_PERMISSION} )) -eq 0 ]; then
                         LogText "Outcome: correct permissions (${DATA})"
                         return 0
                     fi

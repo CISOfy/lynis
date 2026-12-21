@@ -239,23 +239,43 @@
 #################################################################################
 #
     # Test        : NETW-2706
+# Test        : NETW-2706
     # Description : Check systemd-resolve output and upstream DNSSEC status
     # Notes       : Ubuntu 16.04 uses systemd-resolve, newer ones most likely resolvectl
     if [ -n "${RESOLVECTLBINARY}" ]; then
         PREQS_MET="YES"
         RESOLVE_CMD="${RESOLVECTLBINARY}"
-        RESOLVE_CMD_PARAM="statistics"
+        RESOLVE_CMD_PARAM="status"
+        RESOLVE_CMD_PARAM_FALLBACK="statistics"
     elif [ -n "$(command -v systemd-resolve 2> /dev/null)" ]; then
         PREQS_MET="YES"
         RESOLVE_CMD="$(command -v systemd-resolve 2> /dev/null)"
         RESOLVE_CMD_PARAM="--statistics"
+        RESOLVE_CMD_PARAM_FALLBACK="--status"
     else
         PREQS_MET="NO"
     fi
     Register --test-no NETW-2706 --preqs-met "${PREQS_MET}" --weight L --network YES --category security --description "Check systemd-resolved and upstream DNSSEC status"
     if [ ${SKIPTEST} -eq 0 ]; then
         SKIP=0
-        DNSSEC_STATUS=$(${RESOLVE_CMD} ${RESOLVE_CMD_PARAM} 2> /dev/null | ${AWKBINARY} -F ":" '/DNSSEC supported/ { print $2 }' | ${TRBINARY} -d ' ')
+        DNSSEC_STATUS=""
+
+        if [ -n "${RESOLVE_CMD}" ] && [ -n "${RESOLVE_CMD_PARAM}" ]; then
+            if [ "${RESOLVE_CMD_PARAM}" = "status" ] || [ "${RESOLVE_CMD_PARAM}" = "--status" ]; then
+                DNSSEC_STATUS=$(${RESOLVE_CMD} "${RESOLVE_CMD_PARAM}" 2> /dev/null | ${GREPBINARY} -o 'DNSSEC=[^ ]*' | ${CUTBINARY} -d'=' -f2 | ${CUTBINARY} -d'/' -f1 | head -n 1)
+            else
+                DNSSEC_STATUS=$(${RESOLVE_CMD} "${RESOLVE_CMD_PARAM}" 2> /dev/null | ${AWKBINARY} -F ":" '/DNSSEC supported/ { print $2 }' | ${TRBINARY} -d ' ')
+            fi
+        fi
+
+        if [ -z "${DNSSEC_STATUS}" ] && [ -n "${RESOLVE_CMD}" ] && [ -n "${RESOLVE_CMD_PARAM_FALLBACK}" ]; then
+            if [ "${RESOLVE_CMD_PARAM_FALLBACK}" = "statistics" ] || [ "${RESOLVE_CMD_PARAM_FALLBACK}" = "--statistics" ]; then
+                DNSSEC_STATUS=$(${RESOLVE_CMD} "${RESOLVE_CMD_PARAM_FALLBACK}" 2> /dev/null | ${AWKBINARY} -F ":" '/DNSSEC supported/ { print $2 }' | ${TRBINARY} -d ' ')
+            else
+                DNSSEC_STATUS=$(${RESOLVE_CMD} "${RESOLVE_CMD_PARAM_FALLBACK}" 2> /dev/null | ${GREPBINARY} -o 'DNSSEC=[^ ]*' | ${CUTBINARY} -d'=' -f2 | ${CUTBINARY} -d'/' -f1 | head -n 1)
+            fi
+        fi
+
         if [ "${DNSSEC_STATUS}" = "yes" ]; then
             Display --indent 4 --text "- DNSSEC supported (systemd-resolved)" --result "${STATUS_YES}" --color GREEN
             LogText "Result: DNSSEC supported by systemd-resolved and upstream DNS servers"

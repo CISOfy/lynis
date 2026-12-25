@@ -605,8 +605,11 @@ EOF
     Register --test-no "PKGS-7352" --preqs-met ${PREQS_MET} --weight L --network NO --category security --description "Checking for security updates with DNF utility"
     if [ ${SKIPTEST} -eq 0 ]; then
         # Check for security updates
+        # dnf 4 labels security rows by severity (Critical/Sec., Important/Sec., and similar).
+        # dnf5 treats a positional "sec" as an advisory name, so use --security for both.
+        # LC_ALL=C keeps the dnf 4 labels in English, because translations replace "/Sec.".
         LogText "Action: checking updateinfo for security updates"
-        FIND=$(${DNFBINARY} -q updateinfo list sec 2> /dev/null | ${AWKBINARY} '{ if ($2=="security") { print $3 }}')
+        FIND=$(LC_ALL=C ${DNFBINARY} -q updateinfo list --security 2> /dev/null | ${AWKBINARY} '{ if ($2 == "security") { print $(NF-2) } else if ($2 ~ /\/Sec\.$/) { print $3 } }')
         if [ -n "${FIND}" ]; then
             VULNERABLE_PACKAGES_FOUND=1
             LogText "Result: found vulnerable packages, upgrade of system needed."

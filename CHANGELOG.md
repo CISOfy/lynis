@@ -7,6 +7,8 @@
 
 ### Changed
 - AUTH-9230 - skip SHA_CRYPT rounds check when ENCRYPT_METHOD is YESCRYPT
+- AUTH-9409 - Check doas configuration on other systems than OpenBSD as well
+- AUTH-9410 - Check doas file permissions on all systems, including files in /etc/doas.d
 - PKGS-7370 - Strip quotes from CRON_CHECK in debsums test
 - Adjusted end-of-life entries in database: FreeBSD, OpenBSD
 - Added AlmaLinux 8/9/10 EOL entries matching new PRETTY_NAME format

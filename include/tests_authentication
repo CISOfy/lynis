@@ -1610,13 +1610,16 @@
 #
     # Test        : AUTH-9409
     # Description : Check for doas file
+    # Notes       : doas is part of OpenBSD and an optional package on other systems. It refuses
+    #               to run without this file, so elsewhere the test is skipped when it is missing.
     DOAS_FILE=""
-    Register --test-no AUTH-9409 --os OpenBSD --weight L --network NO --category security --description "Checking /etc/doas.conf file"
+    if [ "${OS}" = "OpenBSD" -o -f /etc/doas.conf ]; then PREQS_MET="YES"; SKIPREASON=""; else PREQS_MET="NO"; SKIPREASON="No /etc/doas.conf file found"; fi
+    Register --test-no AUTH-9409 --preqs-met ${PREQS_MET} --skip-reason "${SKIPREASON}" --weight L --network NO --category security --description "Checking /etc/doas.conf file"
     if [ ${SKIPTEST} -eq 0 ]; then
         FOUND=0
         LogText "Test: checking presence /etc/doas.conf"
         if [ -f /etc/doas.conf ]; then
-        DOAS_FILE=/etc/doas.conf
+            DOAS_FILE=/etc/doas.conf
             FOUND=1
             LogText "Result: file /etc/doas.conf found"
         else
@@ -1635,22 +1638,36 @@
 #
     # Test        : AUTH-9410
     # Description : Check for doas file permissions
+    # Notes       : Alpine Linux also reads /etc/doas.d/*.conf, which is where its setup-user
+    #               script stores the rules
     if [ -n "${DOAS_FILE}" ]; then PREQS_MET="YES"; else PREQS_MET="NO"; fi
-    Register --test-no AUTH-9410 --os OpenBSD --preqs-met ${PREQS_MET} --weight L --network NO --category security --description "Check /etc/doas.conf file permissions"
+    Register --test-no AUTH-9410 --preqs-met ${PREQS_MET} --weight L --network NO --category security --description "Check doas configuration file permissions"
     if [ ${SKIPTEST} -eq 0 ]; then
-        LogText "Test: checking /etc/doas.conf permissions"
-        FIND=$(ls -l ${DOAS_FILE} | ${CUTBINARY} -c 2-10)
-        LogText "Result: Found /etc/doas.conf file permissions: ${FIND}"
-        case "${FIND}" in
-            r[w-]-[r-][w-]---- )
-                LogText "Result: file /etc/doas.conf has correct permissions"
-                Display --indent 4 --text "- Check doas file permissions" --result "${STATUS_OK}" --color GREEN
-                ;;
-            * )
-                LogText "Result: file has possibly unsafe file permissions"
-                Display --indent 4 --text "- Check doas file permissions" --result "${STATUS_WARNING}" --color RED
-                ;;
-        esac
+        # Others can't read the files in a directory that is closed to them, whatever their mode
+        DOAS_DIR_OTHERS=""
+        if [ -d /etc/doas.d ]; then DOAS_DIR_OTHERS=$(${LSBINARY} -ld /etc/doas.d | ${CUTBINARY} -c 8-10); fi
+        for FILE in "${DOAS_FILE}" /etc/doas.d/*.conf; do
+            # The pattern is left as-is when there are no matching files
+            if [ ! -f "${FILE}" ]; then continue; fi
+            LogText "Test: checking ${FILE} permissions"
+            FIND=$(${LSBINARY} -lL "${FILE}" | ${CUTBINARY} -c 2-10)
+            LogText "Result: Found ${FILE} file permissions: ${FIND}"
+            if [ ! "${FILE}" = "${DOAS_FILE}" -a "${DOAS_DIR_OTHERS}" = "---" ]; then
+                LogText "Result: directory /etc/doas.d is closed to others, ignoring their read permission"
+                FIND=$(echo "${FIND}" | ${SEDBINARY} 's/r--$/---/')
+            fi
+            case "${FIND}" in
+                r[w-]-[r-][w-]---- )
+                    LogText "Result: file ${FILE} has correct permissions"
+                    Display --indent 4 --text "- Permissions for: ${FILE}" --result "${STATUS_OK}" --color GREEN
+                    ;;
+                * )
+                    LogText "Result: file ${FILE} has possibly unsafe file permissions"
+                    Display --indent 4 --text "- Permissions for: ${FILE}" --result "${STATUS_WARNING}" --color RED
+                    ;;
+            esac
+        done
+        if [ -d /etc/doas.d -a ! -r /etc/doas.d ]; then LogText "Result: directory /etc/doas.d is not readable, so files in it were not checked"; fi
     fi
 #
 #################################################################################
